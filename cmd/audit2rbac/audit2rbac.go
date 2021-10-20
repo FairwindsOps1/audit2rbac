@@ -14,7 +14,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/liggitt/audit2rbac/pkg"
+	"github.com/fairwindsops/audit2rbac/pkg"
 	"github.com/spf13/cobra"
 
 	v1 "k8s.io/api/apps/v1"
@@ -44,8 +44,8 @@ func checkErr(w io.Writer, err error) {
 // NewAudit2RBACCommand builds a new command with default options
 func NewAudit2RBACCommand(stdout, stderr io.Writer) *cobra.Command {
 	name := "audit2rbac:${user}"
-	annotations := []string{"audit2rbac.liggitt.net/version=${version}"}
-	labels := []string{"audit2rbac.liggitt.net/user=${user}", "audit2rbac.liggitt.net/generated=true"}
+	annotations := []string{"audit2rbac.fairwinds.com/version=${version}"}
+	labels := []string{"audit2rbac.fairwinds.com/user=${user}", "audit2rbac.fairwinds.com/generated=true"}
 
 	options := &Audit2RBACOptions{
 		GeneratedPath: ".",
@@ -57,6 +57,9 @@ func NewAudit2RBACCommand(stdout, stderr io.Writer) *cobra.Command {
 		Stderr: stderr,
 
 		OutputFormat: "yaml",
+		OutputFile:   "",
+
+		AuditSources: []string{"-"},
 	}
 
 	serviceAccount := ""
@@ -101,6 +104,7 @@ func NewAudit2RBACCommand(stdout, stderr io.Writer) *cobra.Command {
 	cmd.Flags().StringSliceVar(&labels, "generate-labels", labels, "Labels to add to generated objects")
 
 	cmd.Flags().StringVarP(&options.OutputFormat, "output-format", "o", options.OutputFormat, "The output format to use (yaml|json)")
+	cmd.Flags().StringVar(&options.OutputFile, "output-file", options.OutputFile, "The file to write generated objects to. If empty, will print to stdout only.")
 
 	cmd.Flags().BoolVar(&showVersion, "version", false, "Display version")
 
@@ -140,8 +144,12 @@ type Audit2RBACOptions struct {
 	Stdout io.Writer
 	Stderr io.Writer
 
-	//OutputFormat is the format to use. Either yaml or json
+	// OutputFormat is the format to use. Either yaml or json
 	OutputFormat string
+	// OutputFile is the director to write the outputs to
+	OutputFile string
+	// OutputWriter is a bufio.Writer for writing files
+	OutputWriter *bufio.Writer
 }
 
 // Complete is a helper utility to validate and complete the options
@@ -208,6 +216,27 @@ func (a *Audit2RBACOptions) Complete(serviceAccount string, args []string, name 
 		a.Stdout = os.Stdout
 	}
 
+	if a.OutputFile != "" {
+		info, err := os.Stat(a.OutputFile)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return err
+			}
+		} else {
+			if info.IsDir() {
+				return fmt.Errorf("output-file must not be a directory")
+			}
+		}
+		// TODO: Don't truncate the file, but use it as input for existing roles to be appended
+		file, err := os.Create(a.OutputFile)
+		if err != nil {
+			return err
+		}
+		a.OutputWriter = bufio.NewWriter(file)
+	} else {
+		a.OutputWriter = bufio.NewWriter(os.Stdout)
+	}
+
 	return nil
 }
 
@@ -232,11 +261,7 @@ func (a *Audit2RBACOptions) Validate() error {
 func (a *Audit2RBACOptions) Run() error {
 	hasErrors := false
 
-	if len(a.AuditSources) == 1 {
-		fmt.Fprintln(a.Stderr, "Opening audit source...")
-	} else {
-		fmt.Fprintln(a.Stderr, "Opening audit sources...")
-	}
+	fmt.Fprintln(a.Stderr, "Opening audit source(s)...")
 
 	streams, streamErrors := openStreams(a.AuditSources)
 	for _, err := range streamErrors {
@@ -309,34 +334,51 @@ func (a *Audit2RBACOptions) Run() error {
 			return
 		}
 		if a.OutputFormat == "yaml" {
-			fmt.Fprintln(os.Stdout, "---")
+			fmt.Fprintln(a.OutputWriter, "---")
 		}
 		if a.OutputFormat == "json" {
-			fmt.Fprintln(os.Stdout, "")
+			fmt.Fprintln(a.OutputWriter, "")
 		}
 
 	}
 	for _, obj := range generated.Roles {
 		printSeparator()
-		pkg.Output(os.Stdout, obj, a.OutputFormat)
+		if err := pkg.Output(a.OutputWriter, obj, a.OutputFormat); err != nil {
+			hasErrors = true
+			fmt.Fprintln(a.Stderr, err)
+		}
 	}
 	for _, obj := range generated.ClusterRoles {
 		printSeparator()
-		pkg.Output(os.Stdout, obj, a.OutputFormat)
+		if err := pkg.Output(a.OutputWriter, obj, a.OutputFormat); err != nil {
+			hasErrors = true
+			fmt.Fprintln(a.Stderr, err)
+		}
 	}
 	for _, obj := range generated.RoleBindings {
 		printSeparator()
-		pkg.Output(os.Stdout, obj, a.OutputFormat)
+		if err := pkg.Output(a.OutputWriter, obj, a.OutputFormat); err != nil {
+			hasErrors = true
+			fmt.Fprintln(a.Stderr, err)
+		}
 	}
 	for _, obj := range generated.ClusterRoleBindings {
 		printSeparator()
-		pkg.Output(os.Stdout, obj, a.OutputFormat)
+		if err := pkg.Output(a.OutputWriter, obj, a.OutputFormat); err != nil {
+			hasErrors = true
+			fmt.Fprintln(a.Stderr, err)
+		}
+	}
+
+	if err := a.OutputWriter.Flush(); err != nil {
+		hasErrors = true
+		fmt.Fprintln(a.Stderr, err)
 	}
 
 	fmt.Fprintln(a.Stderr, "\nComplete!")
 
 	if hasErrors {
-		return fmt.Errorf("Errors occurred reading audit events")
+		return fmt.Errorf("errors occurred reading audit events")
 	}
 	return nil
 }

@@ -82,13 +82,23 @@ audit2rbac takes a [Kubernetes audit log](https://kubernetes.io/docs/tasks/debug
 ## Developer Instructions
 
 Requirements:
-* Go 1.13.x
+* Go 1.17.x
 
-To build and install from source:
+## To build and install from source:
 ```sh
-go get -d github.com/liggitt/audit2rbac
-cd $GOPATH/src/github.com/liggitt/audit2rbac
+go get -d github.com/fairwindsops/audit2rbac
+cd $GOPATH/src/github.com/fairwindsops/audit2rbac
 git fetch --tags
 make install-deps
 make install
 ```
+## To test against a Kind cluster
+
+This will spin up a kind cluster with audit logging enabled and logging to a local file in the `hack/api` directory and then run audit2rbac against it for the kubernetes-admin user. This should enable relatively easy testing. Results will be in the `hack/api/results.yaml` file.
+
+```
+make kind_cluster
+make kind_run_audit2rbac
+```
+
+
