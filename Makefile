@@ -64,4 +64,4 @@ kind_cluster:
 	kind create cluster --config kind-config.yaml
 
 kind_run_audit2rbac:
-	cat hack/api/audit.log | go run cmd/audit2rbac/audit2rbac.go  --user kubernetes-admin --output-file ./hack/api/results.yaml -o yaml
+	cat hack/api/audit*.log | go run cmd/audit2rbac/audit2rbac.go  --user kubernetes-admin --output-file ./hack/api/results.yaml -o yaml
