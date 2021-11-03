@@ -119,32 +119,23 @@ func (c *Config) Validate(serviceAccount string, name string) error {
 
 // Run is starting point for the utility
 func (c *Config) Run() error {
-	hasErrors := false
-
 	generated, errGenerate := c.GenerateObjects()
 	if errGenerate != nil {
-		fmt.Fprintf(c.Stderr, "error generating rules: %v\n", errGenerate)
-		hasErrors = true
+		return errGenerate
 	}
 
 	err := c.Output(generated)
 	if err != nil {
-		hasErrors = true
-		fmt.Println(err)
+		return err
 	}
 
 	fmt.Fprintln(c.Stderr, "\nComplete!")
 
-	if hasErrors {
-		return fmt.Errorf("errors occurred reading audit events")
-	}
 	return nil
 }
 
 func (c Config) GenerateObjects() (*RBACObjects, error) {
 	hasErrors := false
-
-	fmt.Fprintln(c.Stderr, "Opening audit source(s)...")
 
 	streams, streamErrors := openStreams(c.AuditSources)
 	for _, err := range streamErrors {
@@ -152,7 +143,6 @@ func (c Config) GenerateObjects() (*RBACObjects, error) {
 		fmt.Fprintln(os.Stderr, err)
 	}
 
-	fmt.Fprint(c.Stderr, "Loading events...")
 	results := stream(streams)
 	results = flatten(results)
 	results = typecast(results, Scheme)
@@ -203,7 +193,7 @@ func (c Config) GenerateObjects() (*RBACObjects, error) {
 	opts.ExpandMultipleNamespacesToClusterScoped = c.ExpandMultipleNamespacesToClusterScoped
 	opts.ExpandMultipleNamesToUnnamed = c.ExpandMultipleNamesToUnnamed
 
-	fmt.Fprintln(c.Stderr, "Generating roles...")
+	//fmt.Fprintln(c.Stderr, "Generating roles...")
 	generated := NewGenerator(getDiscoveryRoles(), attributes, opts).Generate()
 
 	if hasErrors {
