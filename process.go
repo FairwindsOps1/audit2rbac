@@ -1,4 +1,4 @@
-package pkg
+package audit2rbac
 
 import (
 	"context"
@@ -14,9 +14,13 @@ import (
 
 // RBACObjects holds lists of RBAC API objects
 type RBACObjects struct {
-	Roles               []*rbacv1.Role
-	RoleBindings        []*rbacv1.RoleBinding
-	ClusterRoles        []*rbacv1.ClusterRole
+	// Roles is a list of Roles
+	Roles []*rbacv1.Role
+	// RoleBindings is a list of RoleBindings
+	RoleBindings []*rbacv1.RoleBinding
+	// ClusterRoles is a list of ClusterRoles
+	ClusterRoles []*rbacv1.ClusterRole
+	// ClusterRoleBindings is a list of ClusterRoleBindings
 	ClusterRoleBindings []*rbacv1.ClusterRoleBinding
 }
 
@@ -35,10 +39,10 @@ type GenerateOptions struct {
 func DefaultGenerateOptions() GenerateOptions {
 	return GenerateOptions{
 		VerbExpansions: map[string][]string{
-			"watch":  []string{"get", "list"},
-			"list":   []string{"get", "watch"},
-			"update": []string{"get", "patch"},
-			"patch":  []string{"get", "update"},
+			"watch":  {"get", "list"},
+			"list":   {"get", "watch"},
+			"update": {"get", "patch"},
+			"patch":  {"get", "update"},
 		},
 		ExpandMultipleNamesToUnnamed:            true,
 		ExpandMultipleNamespacesToClusterScoped: true,

@@ -29,10 +29,10 @@ clean:
 	rm -fr bin
 
 test:
-	go test -v -race -cover ./pkg/...
+	go test -v -race -cover ./...
 
 quicktest:
-	go test ./pkg/...
+	go test ./...
 
 # Capture output and force failure when there is non-empty output
 fmt:
@@ -60,8 +60,7 @@ lint:
 	fi
 
 kind_cluster:
-	cd hack
-	kind create cluster --config kind-config.yaml
+	cd hack && kind create cluster --config kind-config.yaml
 
 kind_run_audit2rbac:
 	cat hack/api/audit*.log | go run cmd/audit2rbac/audit2rbac.go  --user kubernetes-admin --output-file ./hack/api/results.yaml -o yaml
