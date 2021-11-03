@@ -129,8 +129,6 @@ func (c *Config) Run() error {
 		return err
 	}
 
-	fmt.Fprintln(c.Stderr, "\nComplete!")
-
 	return nil
 }
 
@@ -170,9 +168,6 @@ func (c Config) GenerateObjects() (*RBACObjects, error) {
 
 		attrs := eventToAttributes(result.obj.(*audit.Event))
 		attributes = append(attributes, attrs)
-		if len(attributes)%100 == 0 {
-			fmt.Fprintf(c.Stderr, ".")
-		}
 	}
 	fmt.Fprintln(c.Stderr)
 
@@ -183,8 +178,6 @@ func (c Config) GenerateObjects() (*RBACObjects, error) {
 		}
 		return nil, errors.New(message)
 	}
-
-	fmt.Fprintln(c.Stderr, "Evaluating API calls...")
 
 	opts := DefaultGenerateOptions()
 	opts.Labels = c.Labels
